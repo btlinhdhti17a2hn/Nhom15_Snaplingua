@@ -29,5 +29,7 @@ public partial class Badge
 
     public virtual ICollection<PostComment> PostComments { get; set; } = new List<PostComment>();
 
+    public virtual ICollection<QuestDefinition> QuestDefinitions { get; set; } = new List<QuestDefinition>();
+
     public virtual ICollection<UserBadge> UserBadges { get; set; } = new List<UserBadge>();
 }

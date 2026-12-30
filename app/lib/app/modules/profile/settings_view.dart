@@ -122,7 +122,7 @@ class SettingsView extends StatelessWidget {
                     label: 'Đổi mật khẩu',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const ChangePasswordView(),
+                        builder: (_) => ChangePasswordView(userId: userId),
                       ),
                     ),
                   ),
@@ -132,7 +132,8 @@ class SettingsView extends StatelessWidget {
                     onTap: onNotificationsTap ??
                         () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const NotificationsView(),
+                                builder: (_) =>
+                                    NotificationsView(userId: userId),
                               ),
                             ),
                   ),

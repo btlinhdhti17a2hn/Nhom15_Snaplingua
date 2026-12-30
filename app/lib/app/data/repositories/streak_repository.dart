@@ -1,4 +1,5 @@
 import '../models/streak_model.dart';
+import '../services/api_service.dart';
 
 /// Abstraction for loading monthly streak logs from SQL Server
 /// (`daily_progress` + `user_inventory` freeze usage).
@@ -8,6 +9,24 @@ abstract class StreakRepository {
     required int year,
     required int month,
   });
+}
+
+class ApiStreakRepository implements StreakRepository {
+  const ApiStreakRepository();
+
+  @override
+  Future<StreakMonthData> fetchMonth({
+    required int userId,
+    required int year,
+    required int month,
+  }) async {
+    final json = await ApiService.getStreak(
+      userId,
+      year: year,
+      month: month,
+    );
+    return StreakMonthData.fromJson(json);
+  }
 }
 
 class MockStreakRepository implements StreakRepository {

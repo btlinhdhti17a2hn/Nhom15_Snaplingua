@@ -39,6 +39,8 @@ public partial class PersonalWord
 
     public DateTime CreatedAt { get; set; }
 
+    public string? CustomExampleEn { get; set; }
+
     public virtual PersonalWordTopic? PersonalWordTopic { get; set; }
 
     public virtual ICollection<SessionItem> SessionItems { get; set; } = new List<SessionItem>();

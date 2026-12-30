@@ -11,5 +11,9 @@ public partial class UserGoal
 
     public string TimeZone { get; set; } = null!;
 
+    public int DailyReviewTarget { get; set; }
+
+    public int? DailyMinutes { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/custom_app_bar.dart';
+import '../../data/services/api_service.dart';
 
 class ChangePasswordView extends StatefulWidget {
   const ChangePasswordView({
     super.key,
+    this.userId,
     this.onSubmit,
   });
 
+  final int? userId;
   final void Function(String currentPassword, String newPassword)? onSubmit;
 
   @override
@@ -27,6 +30,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
   bool _hideCurrent = true;
   bool _hideNew = true;
   bool _hideConfirm = true;
+  bool _isSaving = false;
   String? _errorText;
 
   @override
@@ -37,7 +41,8 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
     super.dispose();
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) return;
     final String current = _currentController.text;
     final String next = _newController.text;
     final String confirm = _confirmController.text;
@@ -46,8 +51,8 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
       setState(() => _errorText = 'Vui lòng điền đầy đủ thông tin.');
       return;
     }
-    if (next.length < 6) {
-      setState(() => _errorText = 'Mật khẩu mới cần ít nhất 6 ký tự.');
+    if (next.length < 8) {
+      setState(() => _errorText = 'Mật khẩu mới cần ít nhất 8 ký tự.');
       return;
     }
     if (next != confirm) {
@@ -59,6 +64,23 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
     if (widget.onSubmit != null) {
       widget.onSubmit!(current, next);
       return;
+    }
+
+    final int? userId = widget.userId ?? ApiService.currentUserId;
+    if (userId != null && userId > 0) {
+      setState(() => _isSaving = true);
+      try {
+        await ApiService.changePassword(userId, current, next);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorText = '$e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -194,7 +216,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: _handleSave,
+            onPressed: _isSaving ? null : _handleSave,
             style: ElevatedButton.styleFrom(
               backgroundColor: _primary,
               foregroundColor: Colors.white,
@@ -208,7 +230,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            child: const Text('Cập nhật'),
+            child: Text(_isSaving ? 'Đang cập nhật...' : 'Cập nhật'),
           ),
         ),
       ),

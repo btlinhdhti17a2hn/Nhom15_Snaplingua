@@ -19,5 +19,13 @@ public partial class Item
 
     public DateTime CreatedAt { get; set; }
 
+    public string ItemType { get; set; } = null!;
+
+    public string? ImageUrl { get; set; }
+
+    public int? DurationMinutes { get; set; }
+
+    public decimal? XpMultiplier { get; set; }
+
     public virtual ICollection<UserInventory> UserInventories { get; set; } = new List<UserInventory>();
 }

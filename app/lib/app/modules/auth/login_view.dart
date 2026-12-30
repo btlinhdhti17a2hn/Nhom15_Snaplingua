@@ -4,6 +4,7 @@ import 'register_view.dart';
 import 'widgets/auth_widgets.dart';
 import '../../data/services/api_service.dart';
 import '../home/home_view.dart';
+import '../../data/services/auth_service.dart';
 class LoginView extends StatefulWidget {
   const LoginView({
     super.key,
@@ -50,7 +51,7 @@ class _LoginViewState extends State<LoginView> {
     }
     setState(() => _isLoading = true);
     try {
-      await ApiService.auth('login', email, password);
+      await AuthService.auth('login', email, password);
       if (!mounted) return;
       if (widget.onLoginSuccess != null) {
         widget.onLoginSuccess!(email, password);

@@ -23,5 +23,7 @@ public partial class DailyProgress
 
     public int XpGained { get; set; }
 
+    public bool IsFrozen { get; set; }
+
     public virtual User User { get; set; } = null!;
 }
