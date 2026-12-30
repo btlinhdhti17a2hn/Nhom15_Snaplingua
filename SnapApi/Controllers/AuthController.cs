@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SnapApi.Models;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.IdentityModel.Tokens;
 
 namespace SnapApi.Controllers;
 
@@ -8,7 +12,7 @@ public record AuthRequest(string Email, string Password);
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(SnapContext db) : ControllerBase
+public class AuthController(SnapContext db, IConfiguration config) : ControllerBase
 {
     [HttpPost("register")]
     public async Task<IActionResult> Register(AuthRequest req)
@@ -40,7 +44,8 @@ public class AuthController(SnapContext db) : ControllerBase
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();
-        return Ok(new { user.UserId, user.Email, user.DisplayName, user.AvatarUrl });
+        
+        return Ok(new { user.UserId, user.Email, user.DisplayName, user.AvatarUrl, token = CreateToken(user.UserId) });
     }
 
     [HttpPost("login")]
@@ -60,6 +65,13 @@ public class AuthController(SnapContext db) : ControllerBase
             !hash.StartsWith("$2") || !BCrypt.Net.BCrypt.Verify(password, hash))
             return Unauthorized(new { message = "Sai email hoặc mật khẩu" });
 
-        return Ok(new { user.UserId, user.Email, user.DisplayName, user.AvatarUrl });
+        return Ok(new { user.UserId, user.Email, user.DisplayName, user.AvatarUrl, token = CreateToken(user.UserId) });
     }
+        private string CreateToken(int userId) => new JwtSecurityTokenHandler().WriteToken(
+        new JwtSecurityToken(
+            claims: [new Claim("userId", userId.ToString())],
+            expires: DateTime.UtcNow.AddDays(7),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)),
+                SecurityAlgorithms.HmacSha256)));
 }

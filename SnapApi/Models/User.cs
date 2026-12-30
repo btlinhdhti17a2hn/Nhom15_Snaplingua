@@ -21,11 +21,23 @@ public partial class User
 
     public DateTime? UpdatedAt { get; set; }
 
+    public DateOnly? BirthDate { get; set; }
+
+    public string? Gender { get; set; }
+
+    public string? LearningPurpose { get; set; }
+
+    public int ScalesBalance { get; set; }
+
+    public int GemsBalance { get; set; }
+
     public virtual ICollection<AdminAction> AdminActionAdmins { get; set; } = new List<AdminAction>();
 
     public virtual ICollection<AdminAction> AdminActionTargetUsers { get; set; } = new List<AdminAction>();
 
     public virtual ICollection<AuthProvider> AuthProviders { get; set; } = new List<AuthProvider>();
+
+    public virtual ICollection<CurrencyTransaction> CurrencyTransactions { get; set; } = new List<CurrencyTransaction>();
 
     public virtual ICollection<DailyProgress> DailyProgresses { get; set; } = new List<DailyProgress>();
 
@@ -42,6 +54,8 @@ public partial class User
     public virtual NotificationSetting? NotificationSetting { get; set; }
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+
+    public virtual ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();
 
     public virtual ICollection<PersonalWord> PersonalWords { get; set; } = new List<PersonalWord>();
 
@@ -66,6 +80,8 @@ public partial class User
     public virtual UserGoal? UserGoal { get; set; }
 
     public virtual ICollection<UserInventory> UserInventories { get; set; } = new List<UserInventory>();
+
+    public virtual ICollection<UserQuestClaim> UserQuestClaims { get; set; } = new List<UserQuestClaim>();
 
     public virtual UserSecurity? UserSecurity { get; set; }
 

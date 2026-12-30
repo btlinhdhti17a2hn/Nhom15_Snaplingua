@@ -16,43 +16,28 @@ class ApiService {
     defaultValue: 'http://10.0.2.2:5000',
   );
 
-  static int? currentUserId;
+  static final http.Client _client = http.Client();
+
+  static int? currentUserId; static String? token;
   static String? currentEmail;
   static String? currentDisplayName;
   static String? currentAvatarUrl;
 
   static void clearSession() {
-    currentUserId = null;
+    currentUserId = null; token = null;
     currentEmail = null;
     currentDisplayName = null;
     currentAvatarUrl = null;
   }
 
   static Future<List<dynamic>> getWords() async {
-    final res = await http.get(Uri.parse('$baseUrl/api/words'));
+    final res = await _client.get(Uri.parse('$baseUrl/api/words'));
     if (res.statusCode != 200) {
       throw ApiException('Lỗi API: ${res.statusCode}');
     }
     return jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
   }
 
-  static Future<Map<String, dynamic>> auth(
-    String action,
-    String email,
-    String password,
-  ) async {
-    final data = await _sendJson(
-      'POST',
-      '/api/auth/$action',
-      {'email': email, 'password': password},
-    );
-    final rawId = data['userId'] ?? data['user_id'];
-    currentUserId = rawId is int ? rawId : int.tryParse('$rawId');
-    currentEmail = data['email']?.toString();
-    currentDisplayName = data['displayName']?.toString();
-    currentAvatarUrl = data['avatarUrl']?.toString();
-    return data;
-  }
 
   static Future<Map<String, dynamic>> getProfile(int userId) async {
     return _sendJson('GET', '/api/users/$userId/profile');
@@ -84,19 +69,65 @@ class ApiService {
     );
   }
 
+  static Future<Map<String, dynamic>> changePassword(
+    int userId,
+    String currentPassword,
+    String newPassword,
+  ) async {
+    return _sendJson(
+      'PUT',
+      '/api/users/$userId/password',
+      {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
+  static Future<Map<String, dynamic>> getHomeDashboard(int userId) async {
+    return _sendJson('GET', '/api/users/$userId/home-dashboard');
+  }
+
+  static Future<Map<String, dynamic>> getStreak(
+    int userId, {
+    required int year,
+    required int month,
+  }) async {
+    return _sendJson(
+      'GET',
+      '/api/users/$userId/streak?year=$year&month=$month',
+    );
+  }
+
+  static Future<List<dynamic>> getNotifications(int userId) async {
+    final data = await _sendJson('GET', '/api/users/$userId/notifications');
+    return (data['items'] as List<dynamic>?) ?? const [];
+  }
+
+  static Future<Map<String, dynamic>> getShop(int userId) async {
+    return _sendJson('GET', '/api/users/$userId/shop');
+  }
+  static Future<Map<String, dynamic>> send(String method, String path,
+      [Map<String, dynamic>? body]) =>
+      _sendJson(method, path, body);
+
   static Future<Map<String, dynamic>> _sendJson(
     String method,
     String path, [
     Map<String, dynamic>? body,
   ]) async {
     final uri = Uri.parse('$baseUrl$path');
-    final headers = {'Content-Type': 'application/json'};
+    final headers = {
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
     http.Response res;
     try {
       res = await switch (method) {
-        'GET' => http.get(uri, headers: headers),
-        'PUT' => http.put(uri, headers: headers, body: jsonEncode(body)),
-        _ => http.post(uri, headers: headers, body: jsonEncode(body)),
+        'GET' => _client.get(uri, headers: headers),
+        'PUT' => _client.put(uri, headers: headers, body: jsonEncode(body)),
+        'DELETE' => _client.delete(uri, headers: headers),
+        _ => _client.post(uri, headers: headers, body: jsonEncode(body)),
       }
           .timeout(const Duration(seconds: 10));
     } on TimeoutException {

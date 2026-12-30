@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/notification_model.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/services/api_service.dart';
 
 export '../../data/models/notification_model.dart';
 export '../../data/repositories/notification_repository.dart';
@@ -9,12 +10,12 @@ export '../../data/repositories/notification_repository.dart';
 class NotificationsView extends StatefulWidget {
   const NotificationsView({
     super.key,
-    this.userId = 2,
+    this.userId,
     this.repository,
     this.initialItems,
   });
 
-  final int userId;
+  final int? userId;
   final NotificationRepository? repository;
   final List<NotificationItem>? initialItems;
 
@@ -34,27 +35,39 @@ class _NotificationsViewState extends State<NotificationsView> {
   bool _isLoading = false;
   Object? _error;
 
+  int? get _effectiveUserId {
+    final id = widget.userId ?? ApiService.currentUserId;
+    if (id == null || id <= 0) return null;
+    return id;
+  }
+
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? MockNotificationRepository();
+    _repository = widget.repository ?? const ApiNotificationRepository();
     if (widget.initialItems != null) {
       _items = List<NotificationItem>.from(widget.initialItems!);
-    } else if (widget.repository == null) {
-      _items = List<NotificationItem>.from(NotificationItem.sampleList);
     } else {
       _loadNotifications();
     }
   }
 
   Future<void> _loadNotifications() async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Chưa đăng nhập tài khoản.';
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
       final List<NotificationItem> result =
-          await _repository.fetchNotifications(userId: widget.userId);
+          await _repository.fetchNotifications(userId: userId);
       if (!mounted) return;
       setState(() {
         _items = result;
@@ -70,6 +83,8 @@ class _NotificationsViewState extends State<NotificationsView> {
   }
 
   Future<void> _toggleFollow(NotificationItem item) async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) return;
     final bool nextValue = !item.isFollowingBack;
     setState(() {
       _items = _items
@@ -80,11 +95,11 @@ class _NotificationsViewState extends State<NotificationsView> {
     });
     try {
       await _repository.toggleFollowBack(
-        userId: widget.userId,
+        userId: userId,
         notificationId: item.id,
         follow: nextValue,
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() {
         _items = _items
@@ -93,6 +108,8 @@ class _NotificationsViewState extends State<NotificationsView> {
                 : e)
             .toList();
       });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 

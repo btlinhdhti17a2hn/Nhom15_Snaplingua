@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/shop_model.dart';
 import '../../data/repositories/shop_repository.dart';
+import '../../data/services/api_service.dart';
 
 export '../../data/models/shop_model.dart';
 export '../../data/repositories/shop_repository.dart';
@@ -9,12 +10,12 @@ export '../../data/repositories/shop_repository.dart';
 class ShopView extends StatefulWidget {
   const ShopView({
     super.key,
-    this.userId = 2,
+    this.userId,
     this.repository,
     this.initialData,
   });
 
-  final int userId;
+  final int? userId;
   final ShopRepository? repository;
   final ShopData? initialData;
 
@@ -37,27 +38,38 @@ class _ShopViewState extends State<ShopView> {
   bool _isPurchasing = false;
   Object? _error;
 
+  int? get _effectiveUserId {
+    final id = widget.userId ?? ApiService.currentUserId;
+    if (id == null || id <= 0) return null;
+    return id;
+  }
+
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? MockShopRepository();
+    _repository = widget.repository ?? const ApiShopRepository();
     if (widget.initialData != null) {
       _data = widget.initialData;
-    } else if (widget.repository == null) {
-      _data = ShopData.sample;
     } else {
       _loadShop();
     }
   }
 
   Future<void> _loadShop() async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Chưa đăng nhập tài khoản.';
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
-      final ShopData result =
-          await _repository.fetchShop(userId: widget.userId);
+      final ShopData result = await _repository.fetchShop(userId: userId);
       if (!mounted) return;
       setState(() {
         _data = result;
@@ -170,10 +182,12 @@ class _ShopViewState extends State<ShopView> {
 
     if (confirmed != true || !mounted) return;
 
+    final int? userId = _effectiveUserId;
+    if (userId == null) return;
     setState(() => _isPurchasing = true);
     try {
       final ShopData updated = await _repository.purchaseItem(
-        userId: widget.userId,
+        userId: userId,
         item: item,
       );
       if (!mounted) return;
@@ -192,6 +206,11 @@ class _ShopViewState extends State<ShopView> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Bạn không đủ $unit để mua ${item.name}.')),
       );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _isPurchasing = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
       if (!mounted) return;
       setState(() => _isPurchasing = false);

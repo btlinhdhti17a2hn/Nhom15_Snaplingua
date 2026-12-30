@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../data/models/home_dashboard_model.dart';
 import '../../data/repositories/home_repository.dart';
+import '../../data/services/api_service.dart';
 import '../camera_detection/camera_view.dart';
 import '../learning_session/learn_round1_preview_view.dart';
 import '../learning_session/quiz_view.dart';
@@ -10,6 +11,7 @@ import '../profile/profile_view.dart';
 import 'notifications_view.dart';
 import 'shop_view.dart';
 import 'streak_view.dart';
+import '../vocabulary/vocabulary_view.dart';
 
 export '../../data/models/home_dashboard_model.dart';
 export '../../data/repositories/home_repository.dart';
@@ -17,7 +19,7 @@ export '../../data/repositories/home_repository.dart';
 class HomeView extends StatefulWidget {
   const HomeView({
     super.key,
-    this.userId = 2,
+    this.userId = 0,
     this.repository,
     this.initialData,
     this.onNotificationsTap,
@@ -68,15 +70,19 @@ class _HomeViewState extends State<HomeView> {
   Object? _error;
 
   HomeRepository get _repository =>
-      widget.repository ?? const MockHomeRepository();
+      widget.repository ?? const ApiHomeRepository();
+
+  int? get _effectiveUserId {
+    final id = widget.userId > 0 ? widget.userId : ApiService.currentUserId;
+    if (id == null || id <= 0) return null;
+    return id;
+  }
 
   @override
   void initState() {
     super.initState();
     if (widget.initialData != null) {
       _data = widget.initialData;
-    } else if (widget.repository == null) {
-      _data = HomeDashboardData.sample;
     } else {
       _loadDashboard();
     }
@@ -100,13 +106,21 @@ class _HomeViewState extends State<HomeView> {
   }
 
   Future<void> _loadDashboard() async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Chưa đăng nhập tài khoản.';
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
       final HomeDashboardData result =
-          await _repository.fetchDashboard(userId: widget.userId);
+          await _repository.fetchDashboard(userId: userId);
       if (!mounted) return;
       setState(() {
         _data = result;
@@ -141,12 +155,22 @@ class _HomeViewState extends State<HomeView> {
             widget.onTabSelected!(index);
             return;
           }
-          if (index == 3) {
+          if (index == 1) {
             Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ProfileView(userId: widget.userId),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const VocabularyView()),
             );
+            return;
+          }
+          if (index == 3) {
+            Navigator.of(context)
+                .push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProfileView(userId: _effectiveUserId),
+                  ),
+                )
+                .then((_) {
+              if (mounted) _loadDashboard();
+            });
             return;
           }
           setState(() => _currentTab = index);
@@ -359,7 +383,7 @@ class _HomeViewState extends State<HomeView> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => NotificationsView(userId: widget.userId),
+        builder: (_) => NotificationsView(userId: _effectiveUserId),
       ),
     );
   }
@@ -371,7 +395,7 @@ class _HomeViewState extends State<HomeView> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => StreakView(userId: widget.userId),
+        builder: (_) => StreakView(userId: _effectiveUserId),
       ),
     );
   }
@@ -383,7 +407,7 @@ class _HomeViewState extends State<HomeView> {
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ShopView(userId: widget.userId),
+        builder: (_) => ShopView(userId: _effectiveUserId),
       ),
     );
   }

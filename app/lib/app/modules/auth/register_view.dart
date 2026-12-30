@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/services/api_service.dart';
 import 'survey_view.dart';
 import 'widgets/auth_widgets.dart';
+import '../../data/services/auth_service.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({
@@ -60,7 +61,7 @@ class _RegisterViewState extends State<RegisterView> {
     final String password = _passwordController.text;
     setState(() => _isLoading = true);
     try {
-      await ApiService.auth('register', email, password);
+      await AuthService.auth('register', email, password);
       if (!mounted) return;
       if (widget.onRegisterSuccess != null) {
         widget.onRegisterSuccess!(email, password);

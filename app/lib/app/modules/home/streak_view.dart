@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/streak_model.dart';
 import '../../data/repositories/streak_repository.dart';
+import '../../data/services/api_service.dart';
 
 export '../../data/models/streak_model.dart';
 export '../../data/repositories/streak_repository.dart';
@@ -9,16 +10,16 @@ export '../../data/repositories/streak_repository.dart';
 class StreakView extends StatefulWidget {
   const StreakView({
     super.key,
-    this.userId = 2,
-    this.initialYear = 2025,
-    this.initialMonth = 8,
+    this.userId,
+    this.initialYear,
+    this.initialMonth,
     this.repository,
     this.initialData,
   });
 
-  final int userId;
-  final int initialYear;
-  final int initialMonth;
+  final int? userId;
+  final int? initialYear;
+  final int? initialMonth;
   final StreakRepository? repository;
   final StreakMonthData? initialData;
 
@@ -46,30 +47,43 @@ class _StreakViewState extends State<StreakView> {
   bool _isLoading = false;
   Object? _error;
 
+  int? get _effectiveUserId {
+    final id = widget.userId ?? ApiService.currentUserId;
+    if (id == null || id <= 0) return null;
+    return id;
+  }
+
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? const MockStreakRepository();
-    _year = widget.initialData?.year ?? widget.initialYear;
-    _month = widget.initialData?.month ?? widget.initialMonth;
+    _repository = widget.repository ?? const ApiStreakRepository();
+    final DateTime now = DateTime.now();
+    _year = widget.initialData?.year ?? widget.initialYear ?? now.year;
+    _month = widget.initialData?.month ?? widget.initialMonth ?? now.month;
 
     if (widget.initialData != null) {
       _data = widget.initialData;
-    } else if (widget.repository == null && _year == 2025 && _month == 8) {
-      _data = StreakMonthData.sampleAugust2025;
     } else {
       _loadMonth();
     }
   }
 
   Future<void> _loadMonth() async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Chưa đăng nhập tài khoản.';
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
       final StreakMonthData result = await _repository.fetchMonth(
-        userId: widget.userId,
+        userId: userId,
         year: _year,
         month: _month,
       );

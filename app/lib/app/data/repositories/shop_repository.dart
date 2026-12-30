@@ -1,4 +1,5 @@
 import '../models/shop_model.dart';
+import '../services/api_service.dart';
 
 /// Abstraction for loading shop items and purchasing them from SQL Server.
 ///
@@ -10,6 +11,26 @@ abstract class ShopRepository {
     required int userId,
     required ShopItem item,
   });
+}
+
+class ApiShopRepository implements ShopRepository {
+  const ApiShopRepository();
+
+  @override
+  Future<ShopData> fetchShop({required int userId}) async {
+    final json = await ApiService.getShop(userId);
+    return ShopData.fromJson(json);
+  }
+
+  @override
+  Future<ShopData> purchaseItem({
+    required int userId,
+    required ShopItem item,
+  }) async {
+    throw const ApiException(
+      'Chưa hỗ trợ mua vật phẩm (CSDL chưa có ví vảy cá và đá quý).',
+    );
+  }
 }
 
 class InsufficientBalanceException implements Exception {

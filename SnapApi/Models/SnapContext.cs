@@ -6,6 +6,10 @@ namespace SnapApi.Models;
 
 public partial class SnapContext : DbContext
 {
+    public SnapContext()
+    {
+    }
+
     public SnapContext(DbContextOptions<SnapContext> options)
         : base(options)
     {
@@ -16,6 +20,8 @@ public partial class SnapContext : DbContext
     public virtual DbSet<AuthProvider> AuthProviders { get; set; }
 
     public virtual DbSet<Badge> Badges { get; set; }
+
+    public virtual DbSet<CurrencyTransaction> CurrencyTransactions { get; set; }
 
     public virtual DbSet<DailyProgress> DailyProgresses { get; set; }
 
@@ -47,6 +53,8 @@ public partial class SnapContext : DbContext
 
     public virtual DbSet<NotificationSetting> NotificationSettings { get; set; }
 
+    public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+
     public virtual DbSet<PersonalWord> PersonalWords { get; set; }
 
     public virtual DbSet<PersonalWordTopic> PersonalWordTopics { get; set; }
@@ -62,6 +70,8 @@ public partial class SnapContext : DbContext
     public virtual DbSet<PostReport> PostReports { get; set; }
 
     public virtual DbSet<PostWord> PostWords { get; set; }
+
+    public virtual DbSet<QuestDefinition> QuestDefinitions { get; set; }
 
     public virtual DbSet<SessionItem> SessionItems { get; set; }
 
@@ -79,6 +89,8 @@ public partial class SnapContext : DbContext
 
     public virtual DbSet<UserInventory> UserInventories { get; set; }
 
+    public virtual DbSet<UserQuestClaim> UserQuestClaims { get; set; }
+
     public virtual DbSet<UserSecurity> UserSecurities { get; set; }
 
     public virtual DbSet<VDailyXp> VDailyXps { get; set; }
@@ -90,6 +102,9 @@ public partial class SnapContext : DbContext
     public virtual DbSet<WordMergeMap> WordMergeMaps { get; set; }
 
     public virtual DbSet<XpTransaction> XpTransactions { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        => optionsBuilder.UseSqlServer("Name=ConnectionStrings:Snap");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -198,6 +213,39 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.Threshold).HasColumnName("threshold");
         });
 
+        modelBuilder.Entity<CurrencyTransaction>(entity =>
+        {
+            entity.HasKey(e => e.TxId).HasName("PK__currency__65E44DD1A217287A");
+
+            entity.ToTable("currency_transactions");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }, "ix_currency_tx_user_date").IsDescending(false, true);
+
+            entity.Property(e => e.TxId).HasColumnName("tx_id");
+            entity.Property(e => e.Amount).HasColumnName("amount");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Currency)
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasColumnName("currency");
+            entity.Property(e => e.Note)
+                .HasMaxLength(200)
+                .HasColumnName("note");
+            entity.Property(e => e.SourceId).HasColumnName("source_id");
+            entity.Property(e => e.SourceType)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasColumnName("source_type");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.User).WithMany(p => p.CurrencyTransactions)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__currency___user___3DE82FB7");
+        });
+
         modelBuilder.Entity<DailyProgress>(entity =>
         {
             entity.HasKey(e => e.ProgressId).HasName("PK__daily_pr__49B3D8C1B586F7B9");
@@ -207,6 +255,7 @@ public partial class SnapContext : DbContext
             entity.HasIndex(e => new { e.UserId, e.ProgressDate }, "UQ__daily_pr__2F0426D6A5DFE944").IsUnique();
 
             entity.Property(e => e.ProgressId).HasColumnName("progress_id");
+            entity.Property(e => e.IsFrozen).HasColumnName("is_frozen");
             entity.Property(e => e.NewLearned).HasColumnName("new_learned");
             entity.Property(e => e.NewTarget)
                 .HasDefaultValue(15)
@@ -476,9 +525,21 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.Description)
                 .HasMaxLength(300)
                 .HasColumnName("description");
+            entity.Property(e => e.DurationMinutes).HasColumnName("duration_minutes");
+            entity.Property(e => e.ImageUrl)
+                .HasMaxLength(500)
+                .HasColumnName("image_url");
+            entity.Property(e => e.ItemType)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue("consumable", "df_items_item_type")
+                .HasColumnName("item_type");
             entity.Property(e => e.Name)
                 .HasMaxLength(100)
                 .HasColumnName("name");
+            entity.Property(e => e.XpMultiplier)
+                .HasColumnType("decimal(4, 2)")
+                .HasColumnName("xp_multiplier");
         });
 
         modelBuilder.Entity<LeagueCycle>(entity =>
@@ -616,6 +677,32 @@ public partial class SnapContext : DbContext
                 .HasConstraintName("FK__notificat__user___628FA481");
         });
 
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(e => e.TokenId).HasName("PK__password__CB3C9E178F6A87BD");
+
+            entity.ToTable("password_reset_tokens");
+
+            entity.HasIndex(e => new { e.UserId, e.ExpiresAt }, "ix_password_reset_user").IsDescending(false, true);
+
+            entity.Property(e => e.TokenId).HasColumnName("token_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())")
+                .HasColumnName("created_at");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(255)
+                .IsUnicode(false)
+                .HasColumnName("token_hash");
+            entity.Property(e => e.UsedAt).HasColumnName("used_at");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.User).WithMany(p => p.PasswordResetTokens)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__password___user___54CB950F");
+        });
+
         modelBuilder.Entity<PersonalWord>(entity =>
         {
             entity.HasKey(e => e.PersonalWordId).HasName("PK__personal__84BF1D8A66A1207F");
@@ -630,6 +717,9 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("(sysutcdatetime())")
                 .HasColumnName("created_at");
+            entity.Property(e => e.CustomExampleEn)
+                .HasMaxLength(500)
+                .HasColumnName("custom_example_en");
             entity.Property(e => e.CustomHeadword)
                 .HasMaxLength(100)
                 .HasColumnName("custom_headword");
@@ -920,6 +1010,46 @@ public partial class SnapContext : DbContext
                 .HasConstraintName("FK__post_word__word___59C55456");
         });
 
+        modelBuilder.Entity<QuestDefinition>(entity =>
+        {
+            entity.HasKey(e => e.QuestId).HasName("PK__quest_de__9A0F00CD9BA87248");
+
+            entity.ToTable("quest_definitions");
+
+            entity.HasIndex(e => e.Code, "UQ__quest_de__357D4CF9D495A299").IsUnique();
+
+            entity.Property(e => e.QuestId).HasColumnName("quest_id");
+            entity.Property(e => e.Code)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("code");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())")
+                .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+            entity.Property(e => e.MetricType)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasColumnName("metric_type");
+            entity.Property(e => e.QuestScope)
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasColumnName("quest_scope");
+            entity.Property(e => e.RewardBadgeId).HasColumnName("reward_badge_id");
+            entity.Property(e => e.RewardGems).HasColumnName("reward_gems");
+            entity.Property(e => e.RewardScales).HasColumnName("reward_scales");
+            entity.Property(e => e.TargetCount).HasColumnName("target_count");
+            entity.Property(e => e.Title)
+                .HasMaxLength(200)
+                .HasColumnName("title");
+
+            entity.HasOne(d => d.RewardBadge).WithMany(p => p.QuestDefinitions)
+                .HasForeignKey(d => d.RewardBadgeId)
+                .HasConstraintName("FK__quest_def__rewar__4A4E069C");
+        });
+
         modelBuilder.Entity<SessionItem>(entity =>
         {
             entity.HasKey(e => e.ItemId).HasName("PK__session___52020FDD1539B09C");
@@ -1029,6 +1159,7 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.AvatarUrl)
                 .HasMaxLength(500)
                 .HasColumnName("avatar_url");
+            entity.Property(e => e.BirthDate).HasColumnName("birth_date");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("(sysutcdatetime())")
                 .HasColumnName("created_at");
@@ -1038,11 +1169,20 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.Email)
                 .HasMaxLength(255)
                 .HasColumnName("email");
+            entity.Property(e => e.GemsBalance).HasColumnName("gems_balance");
+            entity.Property(e => e.Gender)
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasColumnName("gender");
+            entity.Property(e => e.LearningPurpose)
+                .HasMaxLength(100)
+                .HasColumnName("learning_purpose");
             entity.Property(e => e.Role)
                 .HasMaxLength(10)
                 .IsUnicode(false)
                 .HasDefaultValue("user")
                 .HasColumnName("role");
+            entity.Property(e => e.ScalesBalance).HasColumnName("scales_balance");
             entity.Property(e => e.Status)
                 .HasMaxLength(10)
                 .IsUnicode(false)
@@ -1083,9 +1223,13 @@ public partial class SnapContext : DbContext
             entity.Property(e => e.UserId)
                 .ValueGeneratedNever()
                 .HasColumnName("user_id");
+            entity.Property(e => e.DailyMinutes).HasColumnName("daily_minutes");
             entity.Property(e => e.DailyNewTarget)
                 .HasDefaultValue(15)
                 .HasColumnName("daily_new_target");
+            entity.Property(e => e.DailyReviewTarget)
+                .HasDefaultValue(30, "df_user_goals_review_target")
+                .HasColumnName("daily_review_target");
             entity.Property(e => e.TimeZone)
                 .HasMaxLength(50)
                 .IsUnicode(false)
@@ -1119,6 +1263,36 @@ public partial class SnapContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__user_inve__user___2057CCD0");
+        });
+
+        modelBuilder.Entity<UserQuestClaim>(entity =>
+        {
+            entity.HasKey(e => e.ClaimId).HasName("PK__user_que__F9CC0896761F4EC1");
+
+            entity.ToTable("user_quest_claims");
+
+            entity.HasIndex(e => new { e.UserId, e.QuestId, e.PeriodKey }, "uq_user_quest_period").IsUnique();
+
+            entity.Property(e => e.ClaimId).HasColumnName("claim_id");
+            entity.Property(e => e.ClaimedAt)
+                .HasDefaultValueSql("(sysutcdatetime())")
+                .HasColumnName("claimed_at");
+            entity.Property(e => e.PeriodKey)
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasColumnName("period_key");
+            entity.Property(e => e.QuestId).HasColumnName("quest_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.Quest).WithMany(p => p.UserQuestClaims)
+                .HasForeignKey(d => d.QuestId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__user_ques__quest__50FB042B");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserQuestClaims)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK__user_ques__user___5006DFF2");
         });
 
         modelBuilder.Entity<UserSecurity>(entity =>
