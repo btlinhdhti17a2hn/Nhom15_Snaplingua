@@ -1,0 +1,6 @@
+@SnapApi_HostAddress = http://localhost:5198
+
+GET {{SnapApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
