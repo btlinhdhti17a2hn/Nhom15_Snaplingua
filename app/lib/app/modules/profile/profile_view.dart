@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../data/models/profile_model.dart';
 import '../../data/repositories/profile_repository.dart';
+import '../../data/services/api_service.dart';
 import '../camera_detection/camera_view.dart';
 import '../home/streak_view.dart';
 import 'settings_view.dart';
@@ -14,7 +15,7 @@ export '../../data/repositories/profile_repository.dart';
 class ProfileView extends StatefulWidget {
   const ProfileView({
     super.key,
-    this.userId = 2,
+    this.userId,
     this.isOwnProfile = true,
     this.showBottomNav = true,
     this.repository,
@@ -25,7 +26,7 @@ class ProfileView extends StatefulWidget {
     this.onPostTap,
   });
 
-  final int userId;
+  final int? userId;
   final bool isOwnProfile;
   final bool showBottomNav;
   final ProfileRepository? repository;
@@ -51,27 +52,40 @@ class _ProfileViewState extends State<ProfileView> {
   bool _isLoading = false;
   Object? _error;
 
+  int? get _effectiveUserId {
+    final id = widget.userId ?? ApiService.currentUserId;
+    if (id == null || id <= 0) return null;
+    return id;
+  }
+
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? const MockProfileRepository();
+    _repository = widget.repository ?? const ApiProfileRepository();
     if (widget.initialData != null) {
       _profile = widget.initialData;
-    } else if (widget.repository == null) {
-      _profile = UserProfileData.sample;
     } else {
       _loadProfile();
     }
   }
 
   Future<void> _loadProfile() async {
+    final int? userId = _effectiveUserId;
+    if (userId == null) {
+      setState(() {
+        _isLoading = false;
+        _error = 'Chưa đăng nhập tài khoản.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
       final UserProfileData result =
-          await _repository.fetchProfile(userId: widget.userId);
+          await _repository.fetchProfile(userId: userId);
       if (!mounted) return;
       setState(() {
         _profile = result;
@@ -136,33 +150,46 @@ class _ProfileViewState extends State<ProfileView> {
 
     if (_error != null && _profile == null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Không tải được trang cá nhân',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _darkText,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Không tải được trang cá nhân',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _darkText,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: _loadProfile,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
+              const SizedBox(height: 6),
+              Text(
+                '$_error',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13.5, color: _subText),
               ),
-              child: const Text('Thử lại'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: _loadProfile,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                ),
+                child: const Text('Thử lại'),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    final UserProfileData profile = _profile ?? UserProfileData.sample;
+    final UserProfileData? loadedProfile = _profile;
+    if (loadedProfile == null) {
+      return const Center(child: CircularProgressIndicator(color: _primary));
+    }
+    final UserProfileData profile = loadedProfile;
 
     return RefreshIndicator(
       color: _primary,
@@ -280,14 +307,7 @@ class _ProfileViewState extends State<ProfileView> {
           child: SizedBox(
             width: 102,
             height: 102,
-            child: profile.avatarAsset != null
-                ? Image.asset(
-                    profile.avatarAsset!,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, _, _) => _avatarFallback(),
-                  )
-                : _avatarFallback(),
+            child: _buildAvatar(profile),
           ),
         ),
         const SizedBox(width: 14),
@@ -299,7 +319,7 @@ class _ProfileViewState extends State<ProfileView> {
                 children: [
                   Expanded(
                     child: Text(
-                      profile.displayName,
+                      profile.displayTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -312,15 +332,21 @@ class _ProfileViewState extends State<ProfileView> {
                   if (widget.isOwnProfile)
                     IconButton(
                       onPressed: widget.onSettingsTap ??
-                          () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => SettingsView(
-                                    displayName: profile.displayName,
-                                    avatarAsset: profile.avatarAsset ??
-                                        'assets/images/profile_avatar_sample.jpg',
-                                  ),
-                                ),
-                              ),
+                          () => Navigator.of(context)
+                                  .push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => SettingsView(
+                                        userId: profile.userId,
+                                        displayName: profile.displayTitle,
+                                        avatarAsset: profile.avatarAsset,
+                                        avatarUrl: profile.avatarUrl,
+                                        dailyNewGoal: profile.dailyNewTarget,
+                                      ),
+                                    ),
+                                  )
+                                  .then((_) {
+                                if (mounted) _loadProfile();
+                              }),
                       icon: const Icon(
                         Icons.settings_outlined,
                         color: _darkText,
@@ -362,6 +388,27 @@ class _ProfileViewState extends State<ProfileView> {
         ),
       ],
     );
+  }
+
+  Widget _buildAvatar(UserProfileData profile) {
+    final String? avatarUrl = profile.avatarUrl?.trim();
+    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+      return Image.network(
+        avatarUrl,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => _avatarFallback(),
+      );
+    }
+    if (profile.avatarAsset != null && profile.avatarAsset!.isNotEmpty) {
+      return Image.asset(
+        profile.avatarAsset!,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => _avatarFallback(),
+      );
+    }
+    return _avatarFallback();
   }
 
   Widget _avatarFallback() {
@@ -421,7 +468,7 @@ class _ProfileViewState extends State<ProfileView> {
                 value: '${profile.streak}',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => StreakView(userId: widget.userId),
+                    builder: (_) => StreakView(userId: profile.userId),
                   ),
                 ),
               ),
@@ -551,18 +598,32 @@ class _ProfileViewState extends State<ProfileView> {
         childAspectRatio: 1,
       ),
       itemBuilder: (context, index) {
+        final String imagePath = postImages[index];
+        final bool isNetwork =
+            imagePath.startsWith('http://') || imagePath.startsWith('https://');
         return GestureDetector(
           onTap: () => widget.onPostTap?.call(index),
-          child: Image.asset(
-            postImages[index],
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.high,
-            errorBuilder: (_, _, _) => Container(
-              color: const Color(0xFFD0ECFF),
-              alignment: Alignment.center,
-              child: const Icon(Icons.image_outlined, color: _primary),
-            ),
-          ),
+          child: isNetwork
+              ? Image.network(
+                  imagePath,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => Container(
+                    color: const Color(0xFFD0ECFF),
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.image_outlined, color: _primary),
+                  ),
+                )
+              : Image.asset(
+                  imagePath,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => Container(
+                    color: const Color(0xFFD0ECFF),
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.image_outlined, color: _primary),
+                  ),
+                ),
         );
       },
     );

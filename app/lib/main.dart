@@ -1,3 +1,4 @@
+import 'app/data/services/api_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/modules/auth/login_view.dart';
@@ -6,6 +7,7 @@ import 'app/modules/onboarding/onboarding_view.dart';
 
 void main() {
   runApp(const SnapLinguaApp());
+  ApiService.getWords().then(print).catchError(print);
 }
 
 class SnapLinguaApp extends StatelessWidget {

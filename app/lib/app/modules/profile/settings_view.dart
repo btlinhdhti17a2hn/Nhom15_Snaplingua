@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/custom_app_bar.dart';
+import '../../data/services/api_service.dart';
 import '../home/notifications_view.dart';
 import '../onboarding/onboarding_view.dart';
 import 'change_password_view.dart';
@@ -10,8 +11,10 @@ import 'edit_profile_view.dart';
 class SettingsView extends StatelessWidget {
   const SettingsView({
     super.key,
-    this.displayName = 'Khánh Huyền',
-    this.avatarAsset = 'assets/images/profile_avatar_sample.jpg',
+    this.userId,
+    this.displayName = '',
+    this.avatarAsset,
+    this.avatarUrl,
     this.dailyNewGoal = 15,
     this.dailyReviewGoal = 30,
     this.onNotificationsTap,
@@ -19,8 +22,10 @@ class SettingsView extends StatelessWidget {
     this.onLogout,
   });
 
+  final int? userId;
   final String displayName;
-  final String avatarAsset;
+  final String? avatarAsset;
+  final String? avatarUrl;
   final int dailyNewGoal;
   final int dailyReviewGoal;
   final VoidCallback? onNotificationsTap;
@@ -61,6 +66,7 @@ class SettingsView extends StatelessWidget {
       ),
     ).then((confirmed) {
       if (confirmed != true || !context.mounted) return;
+      ApiService.clearSession();
       if (onLogout != null) {
         onLogout!();
         return;
@@ -90,6 +96,7 @@ class SettingsView extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => DailyGoalView(
+                          userId: userId,
                           initialNewGoal: dailyNewGoal,
                           initialReviewGoal: dailyReviewGoal,
                         ),
@@ -102,8 +109,10 @@ class SettingsView extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => EditProfileView(
+                          userId: userId,
                           initialName: displayName,
                           avatarAsset: avatarAsset,
+                          avatarUrl: avatarUrl,
                         ),
                       ),
                     ),

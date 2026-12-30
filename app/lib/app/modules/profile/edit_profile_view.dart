@@ -1,18 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/custom_app_bar.dart';
+import '../../data/services/api_service.dart';
 
 class EditProfileView extends StatefulWidget {
   const EditProfileView({
     super.key,
-    this.initialName = 'Khánh Huyền',
-    this.avatarAsset = 'assets/images/profile_avatar_sample.jpg',
+    this.userId,
+    this.initialName = '',
+    this.avatarAsset,
+    this.avatarUrl,
     this.onPickAvatar,
     this.onSave,
   });
 
+  final int? userId;
   final String initialName;
-  final String avatarAsset;
+  final String? avatarAsset;
+  final String? avatarUrl;
   final VoidCallback? onPickAvatar;
   final ValueChanged<String>? onSave;
 
@@ -28,6 +33,7 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   late final TextEditingController _nameController;
   String? _errorText;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -41,7 +47,8 @@ class _EditProfileViewState extends State<EditProfileView> {
     super.dispose();
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) return;
     final String name = _nameController.text.trim();
     if (name.isEmpty) {
       setState(() => _errorText = 'Tên không được để trống.');
@@ -52,6 +59,23 @@ class _EditProfileViewState extends State<EditProfileView> {
     if (widget.onSave != null) {
       widget.onSave!(name);
       return;
+    }
+
+    final int? userId = widget.userId ?? ApiService.currentUserId;
+    if (userId != null && userId > 0) {
+      setState(() => _isSaving = true);
+      try {
+        await ApiService.updateProfile(userId, name);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorText = '$e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -80,24 +104,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(20),
-                            child: Image.asset(
-                              widget.avatarAsset,
-                              width: 112,
-                              height: 112,
-                              fit: BoxFit.cover,
-                              filterQuality: FilterQuality.high,
-                              errorBuilder: (_, _, _) => Container(
-                                width: 112,
-                                height: 112,
-                                color: const Color(0xFFCCF0FA),
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  Icons.person_rounded,
-                                  size: 56,
-                                  color: _primary,
-                                ),
-                              ),
-                            ),
+                            child: _buildAvatar(),
                           ),
                           const SizedBox(height: 8),
                           TextButton(
@@ -186,6 +193,45 @@ class _EditProfileViewState extends State<EditProfileView> {
     );
   }
 
+  Widget _buildAvatar() {
+    final String? avatarUrl = widget.avatarUrl?.trim();
+    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+      return Image.network(
+        avatarUrl,
+        width: 112,
+        height: 112,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => _avatarFallback(),
+      );
+    }
+    if (widget.avatarAsset != null && widget.avatarAsset!.isNotEmpty) {
+      return Image.asset(
+        widget.avatarAsset!,
+        width: 112,
+        height: 112,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, _, _) => _avatarFallback(),
+      );
+    }
+    return _avatarFallback();
+  }
+
+  Widget _avatarFallback() {
+    return Container(
+      width: 112,
+      height: 112,
+      color: const Color(0xFFCCF0FA),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.person_rounded,
+        size: 56,
+        color: _primary,
+      ),
+    );
+  }
+
   Widget _buildBottomButton() {
     return Container(
       color: Colors.white,
@@ -196,7 +242,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: _handleSave,
+            onPressed: _isSaving ? null : _handleSave,
             style: ElevatedButton.styleFrom(
               backgroundColor: _primary,
               foregroundColor: Colors.white,
@@ -210,7 +256,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            child: const Text('Cập nhật'),
+            child: Text(_isSaving ? 'Đang cập nhật...' : 'Cập nhật'),
           ),
         ),
       ),

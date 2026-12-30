@@ -2,15 +2,18 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/custom_app_bar.dart';
+import '../../data/services/api_service.dart';
 
 class DailyGoalView extends StatefulWidget {
   const DailyGoalView({
     super.key,
+    this.userId,
     this.initialNewGoal = 15,
     this.initialReviewGoal = 30,
     this.onSave,
   });
 
+  final int? userId;
   final int initialNewGoal;
   final int initialReviewGoal;
   final void Function(int newGoal, int reviewGoal)? onSave;
@@ -28,6 +31,7 @@ class _DailyGoalViewState extends State<DailyGoalView> {
   late final TextEditingController _newGoalController;
   late final TextEditingController _reviewGoalController;
   String? _errorText;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -45,7 +49,8 @@ class _DailyGoalViewState extends State<DailyGoalView> {
     super.dispose();
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) return;
     final int? newGoal = int.tryParse(_newGoalController.text.trim());
     final int? reviewGoal = int.tryParse(_reviewGoalController.text.trim());
     if (newGoal == null || newGoal <= 0 || reviewGoal == null || reviewGoal <= 0) {
@@ -57,6 +62,23 @@ class _DailyGoalViewState extends State<DailyGoalView> {
     if (widget.onSave != null) {
       widget.onSave!(newGoal, reviewGoal);
       return;
+    }
+
+    final int? userId = widget.userId ?? ApiService.currentUserId;
+    if (userId != null && userId > 0) {
+      setState(() => _isSaving = true);
+      try {
+        await ApiService.updateDailyGoal(userId, newGoal);
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSaving = false;
+          _errorText = '$e';
+        });
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -162,7 +184,7 @@ class _DailyGoalViewState extends State<DailyGoalView> {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: _handleSave,
+            onPressed: _isSaving ? null : _handleSave,
             style: ElevatedButton.styleFrom(
               backgroundColor: _primary,
               foregroundColor: Colors.white,
@@ -176,7 +198,7 @@ class _DailyGoalViewState extends State<DailyGoalView> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            child: const Text('Cập nhật'),
+            child: Text(_isSaving ? 'Đang cập nhật...' : 'Cập nhật'),
           ),
         ),
       ),

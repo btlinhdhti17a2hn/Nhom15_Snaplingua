@@ -3,6 +3,7 @@
 class UserProfileData {
   const UserProfileData({
     required this.userId,
+    this.email,
     required this.displayName,
     this.avatarAsset,
     this.avatarUrl,
@@ -13,11 +14,13 @@ class UserProfileData {
     required this.streak,
     required this.groupName,
     required this.xp,
+    this.dailyNewTarget = 15,
     this.recentPostImages = const [],
     this.isFollowing = false,
   });
 
   final int userId;
+  final String? email;
   final String displayName;
   final String? avatarAsset;
   final String? avatarUrl;
@@ -28,16 +31,29 @@ class UserProfileData {
   final int streak;
   final String groupName;
   final int xp;
+  final int dailyNewTarget;
   final List<String> recentPostImages;
   final bool isFollowing;
 
+  /// Friendly display name fallback: `displayName`, else email prefix, else `'Người dùng'`.
+  String get displayTitle {
+    final trimmed = displayName.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    final mail = email?.trim() ?? '';
+    if (mail.contains('@')) return mail.split('@').first;
+    return 'Người dùng';
+  }
+
   UserProfileData copyWith({
+    String? displayName,
+    int? dailyNewTarget,
     bool? isFollowing,
     int? followersCount,
   }) {
     return UserProfileData(
       userId: userId,
-      displayName: displayName,
+      email: email,
+      displayName: displayName ?? this.displayName,
       avatarAsset: avatarAsset,
       avatarUrl: avatarUrl,
       postsCount: postsCount,
@@ -47,6 +63,7 @@ class UserProfileData {
       streak: streak,
       groupName: groupName,
       xp: xp,
+      dailyNewTarget: dailyNewTarget ?? this.dailyNewTarget,
       recentPostImages: recentPostImages,
       isFollowing: isFollowing ?? this.isFollowing,
     );
@@ -57,6 +74,7 @@ class UserProfileData {
         (json['recent_posts'] as List<dynamic>?) ?? const [];
     return UserProfileData(
       userId: _toInt(json['user_id']),
+      email: json['email']?.toString(),
       displayName: (json['display_name'] ?? '').toString(),
       avatarAsset: json['avatar_asset']?.toString(),
       avatarUrl: json['avatar_url']?.toString(),
@@ -67,6 +85,7 @@ class UserProfileData {
       streak: _toInt(json['streak']),
       groupName: (json['group_name'] ?? 'Chưa tham gia').toString(),
       xp: _toInt(json['xp']),
+      dailyNewTarget: _toInt(json['daily_new_target'], fallback: 15),
       recentPostImages: rawPosts.map((e) => e.toString()).toList(),
       isFollowing: json['is_following'] == true,
     );
