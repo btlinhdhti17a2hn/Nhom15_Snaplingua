@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../auth/login_view.dart';
+import '../auth/register_view.dart';
+
 class OnboardingView extends StatefulWidget {
   const OnboardingView({
     super.key,
@@ -193,7 +196,12 @@ class _OnboardingViewState extends State<OnboardingView> {
           child: SizedBox(
             height: 50,
             child: ElevatedButton(
-              onPressed: widget.onLogin ?? () {},
+              onPressed: widget.onLogin ??
+                  () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LoginView(),
+                        ),
+                      ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _loginBtnBg,
                 foregroundColor: _primary,
@@ -216,7 +224,12 @@ class _OnboardingViewState extends State<OnboardingView> {
           child: SizedBox(
             height: 50,
             child: ElevatedButton(
-              onPressed: widget.onRegister ?? () {},
+              onPressed: widget.onRegister ??
+                  () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RegisterView(),
+                        ),
+                      ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primary,
                 foregroundColor: Colors.white,

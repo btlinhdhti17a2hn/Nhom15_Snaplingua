@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
+import '../../data/services/api_service.dart';
 import 'survey_view.dart';
 import 'widgets/auth_widgets.dart';
 
@@ -24,12 +24,21 @@ class _RegisterViewState extends State<RegisterView> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
+  bool _isLoading = false;
 
   bool get _canSubmit {
     final String email = _emailController.text.trim();
     final String password = _passwordController.text;
     final String confirm = _confirmPasswordController.text;
-    return email.isNotEmpty && password.isNotEmpty && password == confirm;
+    return !_isLoading &&
+        email.isNotEmpty &&
+        password.length >= 8 &&
+        password == confirm;
+  }
+
+  bool get _showPasswordTooShort {
+    final String password = _passwordController.text;
+    return password.isNotEmpty && password.length < 8;
   }
 
   bool get _showPasswordMismatch {
@@ -45,16 +54,30 @@ class _RegisterViewState extends State<RegisterView> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
+    if (_isLoading) return;
     final String email = _emailController.text.trim();
     final String password = _passwordController.text;
-    if (widget.onRegisterSuccess != null) {
-      widget.onRegisterSuccess!(email, password);
-      return;
+    setState(() => _isLoading = true);
+    try {
+      await ApiService.auth('register', email, password);
+      if (!mounted) return;
+      if (widget.onRegisterSuccess != null) {
+        widget.onRegisterSuccess!(email, password);
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const SurveyView()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const SurveyView()),
-    );
   }
 
   @override
@@ -155,6 +178,23 @@ class _RegisterViewState extends State<RegisterView> {
                                       textInputAction: TextInputAction.next,
                                       onChanged: (_) => setState(() {}),
                                     ),
+                                    if (_showPasswordTooShort) ...[
+                                      const SizedBox(height: 8),
+                                      const Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Padding(
+                                          padding: EdgeInsets.only(left: 16),
+                                          child: Text(
+                                            'Mật khẩu cần ít nhất 8 ký tự.',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFFD93025),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                     const SizedBox(height: 18),
                                     AuthTextField(
                                       controller: _confirmPasswordController,
@@ -188,7 +228,9 @@ class _RegisterViewState extends State<RegisterView> {
                                     const Spacer(),
                                     const SizedBox(height: 36),
                                     AuthPrimaryButton(
-                                      label: 'Đăng ký',
+                                      label: _isLoading
+                                          ? 'Đang đăng ký...'
+                                          : 'Đăng ký',
                                       onPressed:
                                           _canSubmit ? _handleRegister : null,
                                     ),

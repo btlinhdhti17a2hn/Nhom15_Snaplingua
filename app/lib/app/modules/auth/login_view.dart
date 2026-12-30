@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'register_view.dart';
 import 'widgets/auth_widgets.dart';
-
+import '../../data/services/api_service.dart';
+import '../home/home_view.dart';
 class LoginView extends StatefulWidget {
   const LoginView({
     super.key,
@@ -26,6 +27,7 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -34,7 +36,8 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
+    if (_isLoading) return;
     final String email = _emailController.text.trim();
     final String password = _passwordController.text;
     if (email.isEmpty || password.isEmpty) {
@@ -45,7 +48,29 @@ class _LoginViewState extends State<LoginView> {
       );
       return;
     }
-    widget.onLoginSuccess?.call(email, password);
+    setState(() => _isLoading = true);
+    try {
+      await ApiService.auth('login', email, password);
+      if (!mounted) return;
+      if (widget.onLoginSuccess != null) {
+        widget.onLoginSuccess!(email, password);
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => HomeView(userId: ApiService.currentUserId ?? 0),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   void _handleGoToRegister() {
@@ -168,8 +193,11 @@ class _LoginViewState extends State<LoginView> {
                                     ),
                                     const SizedBox(height: 18),
                                     AuthPrimaryButton(
-                                      label: 'Đăng nhập',
-                                      onPressed: _handleLogin,
+                                      label: _isLoading
+                                          ? 'Đang đăng nhập...'
+                                          : 'Đăng nhập',
+                                      onPressed:
+                                          _isLoading ? null : _handleLogin,
                                     ),
                                     const SizedBox(height: 36),
                                     AuthSocialButtons(

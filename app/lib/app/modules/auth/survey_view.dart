@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/services/api_service.dart';
 import '../home/home_view.dart';
 import 'widgets/auth_widgets.dart';
 
@@ -98,7 +99,10 @@ class _SurveyViewState extends State<SurveyView> {
     }
   }
 
-  void _handleComplete() {
+  bool _isSaving = false;
+
+  Future<void> _handleComplete() async {
+    if (_isSaving) return;
     final result = SurveyResult(
       name: _nameController.text.trim(),
       birthDay: _dayController.text.trim().isEmpty
@@ -120,8 +124,27 @@ class _SurveyViewState extends State<SurveyView> {
       return;
     }
 
+    final int? userId = ApiService.currentUserId;
+    if (userId != null && result.name.isNotEmpty) {
+      setState(() => _isSaving = true);
+      try {
+        await ApiService.updateProfile(userId, result.name);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
+      }
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const HomeView()),
+      MaterialPageRoute<void>(
+        builder: (_) => HomeView(userId: userId ?? 0),
+      ),
       (route) => false,
     );
   }
@@ -468,8 +491,8 @@ class _SurveyViewState extends State<SurveyView> {
             ),
             const Spacer(flex: 1),
             AuthPrimaryButton(
-              label: 'Bắt đầu',
-              onPressed: _handleComplete,
+              label: _isSaving ? 'Đang lưu...' : 'Bắt đầu',
+              onPressed: _isSaving ? null : _handleComplete,
             ),
           ],
         ),
